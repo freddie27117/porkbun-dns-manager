@@ -1,7 +1,6 @@
 /target
 *.lock
 /.vscode
-to-do.txt
 CLAUDE.md
 CLAUDE.local.md
 .claude/
