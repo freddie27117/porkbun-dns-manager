@@ -1,7 +1,6 @@
 use crate::utilities::deblogger::deblogger_fatal;
 use crate::utilities::structs::{Status, UpdateRequest};
-use crate::utilities::utils::get_json_data;
-use reqwest;
+use crate::utilities::utils::{full_error, get_json_data, http_client};
 
 pub async fn update_dns_record(ip: String) {
     let payload = build_request(ip);
@@ -39,7 +38,7 @@ fn build_url() -> String {
 }
 
 async fn send_request(payload: String, target_url: String) {
-    let request = reqwest::Client::new();
+    let request = http_client();
 
     let response = request
         .post(target_url)
@@ -47,10 +46,18 @@ async fn send_request(payload: String, target_url: String) {
         .send()
         .await
         .unwrap_or_else(|e| {
-            deblogger_fatal("An error occurred when sending the DNS update request.", e)
+            deblogger_fatal(
+                "An error occurred when sending the DNS update request.",
+                full_error(e),
+            )
         });
 
-    let response = response.text().await.unwrap();
+    let response = response.text().await.unwrap_or_else(|e| {
+        deblogger_fatal(
+            "The connection failed while reading the reply to the DNS update request.",
+            full_error(e),
+        )
+    });
 
     let result: Status = serde_json::from_str(response.as_str()).unwrap_or_else(|e| {
         deblogger_fatal(

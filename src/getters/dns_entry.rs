@@ -1,7 +1,6 @@
 use crate::utilities::deblogger::{deblogger, deblogger_fatal};
 use crate::utilities::structs;
-use crate::utilities::utils::get_json_data;
-use reqwest;
+use crate::utilities::utils::{full_error, get_json_data, http_client};
 
 pub async fn dns_entry() -> String {
     let keys = get_keys();
@@ -52,12 +51,17 @@ fn build_url() -> String {
 }
 
 async fn send_request(keys: &String, url: &String) -> String {
-    let api_request = reqwest::Client::new();
+    let api_request = http_client();
     let response = match api_request.post(url).body(keys.clone()).send().await {
-        Ok(answer) => answer.text().await.unwrap(),
+        Ok(answer) => answer.text().await.unwrap_or_else(|e| {
+            deblogger_fatal(
+                "The connection failed while reading the current DNS entry.",
+                full_error(e),
+            )
+        }),
         Err(e) => deblogger_fatal(
             "Something went wrong when trying to fetch the current DNS entry.",
-            e,
+            full_error(e),
         ),
     };
     return response;

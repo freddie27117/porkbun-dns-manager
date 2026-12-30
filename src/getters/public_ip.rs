@@ -1,5 +1,5 @@
 use crate::utilities::deblogger::{deblogger, deblogger_fatal};
-use reqwest;
+use crate::utilities::utils::{full_error, http_client};
 use std::net::Ipv4Addr;
 use std::time;
 use tokio::time::sleep;
@@ -39,13 +39,15 @@ pub async fn current_ip() -> String {
 }
 
 async fn fetch_ip() -> Result<Ipv4Addr, String> {
-    let response = reqwest::get("https://api.ipify.org")
+    let response = http_client()
+        .get("https://api.ipify.org")
+        .send()
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(full_error)?;
 
     // a 4xx or 5xx reply still counts as a successful request, so check for it here
-    let response = response.error_for_status().map_err(|e| e.to_string())?;
-    let body = response.text().await.map_err(|e| e.to_string())?;
+    let response = response.error_for_status().map_err(full_error)?;
+    let body = response.text().await.map_err(full_error)?;
 
     parse_ip(&body)
 }
