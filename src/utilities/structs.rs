@@ -14,20 +14,15 @@ pub struct KeyPackage {
     pub secretapikey: String,
     pub apikey: String,
 }
+// porkbun sends more than this, but serde skips any field that is not listed here
+// only list what the program uses, since a listed field that is missing is an error
 #[derive(Deserialize, Debug)]
 pub struct Record {
-    pub id: String,
-    pub name: String,
-    pub r#type: String,
     pub content: String,
-    pub ttl: String,
-    pub prio: String,
-    pub notes: Option<String>,
 }
 #[derive(Deserialize, Debug)]
 pub struct Response {
     pub status: String,
-    pub cloudflare: String,
     pub records: Vec<Record>,
 }
 

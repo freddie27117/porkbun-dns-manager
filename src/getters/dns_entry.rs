@@ -7,18 +7,8 @@ pub async fn dns_entry() -> String {
     let target_url = build_url();
 
     let response = send_request(&keys, &target_url).await;
-    let response_unwrapping = serde_json::from_str(&response);
-    let data: structs::Response;
-
-    match response_unwrapping {
-        Ok(response_data) => {
-            data = response_data;
-        }
-        Err(_e) => {
-            handle_unexecpted_responce(response);
-            unreachable!()
-        }
-    };
+    let data = parse_response(&response)
+        .unwrap_or_else(|e| deblogger_fatal("Unable to read the current DNS entry.", e));
 
     if data.records.is_empty() {
         deblogger("The records came back empty... A new subdomain will be created.");
@@ -67,21 +57,87 @@ async fn send_request(keys: &String, url: &String) -> String {
     return response;
 }
 
-fn handle_unexecpted_responce(response: String) {
-    let status: structs::Status =
-        serde_json::from_str(response.as_str()).unwrap_or_else(|_error| {
-            deblogger_fatal("An unknown error occurred.", response.clone());
-        });
+// an empty list of records means a new one gets created, so only accept a reply that says it worked
+fn parse_response(response: &str) -> Result<structs::Response, String> {
+    match serde_json::from_str::<structs::Response>(response) {
+        Ok(data) if data.status == "SUCCESS" => Ok(data),
+        _ => Err(explain_bad_response(response)),
+    }
+}
 
-    if status.status == "ERROR" {
-        if let Some(message) = status.message {
-            if message.contains("Invalid API key") {
-                deblogger_fatal("The server returned an error.", "Invalid API key");
-            } else if message.contains("Invalid domain") {
-                deblogger_fatal("The server returned an error.", "Invalid domain");
-            } else {
-                deblogger_fatal("The server returned an unforeseen error.", response);
-            }
+fn explain_bad_response(response: &str) -> String {
+    let message = serde_json::from_str::<structs::Status>(response)
+        .ok()
+        .and_then(|status| status.message)
+        .unwrap_or_default();
+
+    if message.contains("Invalid API key") {
+        "Invalid API key".to_string()
+    } else if message.contains("Invalid domain") {
+        "Invalid domain".to_string()
+    } else {
+        format!("The server's response was not as expected: {}", response)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_a_full_reply() {
+        let reply = r#"{"status":"SUCCESS","cloudflare":"enabled","records":[
+            {"id":"1","name":"www.example.com","type":"A","content":"203.0.113.7","ttl":"600","prio":"0","notes":""}
+        ]}"#;
+        assert_eq!(
+            parse_response(reply).unwrap().records[0].content,
+            "203.0.113.7"
+        );
+    }
+
+    #[test]
+    fn does_not_care_about_fields_it_does_not_use() {
+        // cloudflare is missing, prio is null, ttl is a number and "surprise" is new
+        let reply = r#"{"status":"SUCCESS","surprise":[1,2],"records":[
+            {"content":"203.0.113.7","prio":null,"ttl":600,"surprise":{"a":1}}
+        ]}"#;
+        assert_eq!(
+            parse_response(reply).unwrap().records[0].content,
+            "203.0.113.7"
+        );
+    }
+
+    #[test]
+    fn no_records_is_not_an_error() {
+        let reply = r#"{"status":"SUCCESS","records":[]}"#;
+        assert!(parse_response(reply).unwrap().records.is_empty());
+    }
+
+    #[test]
+    fn explains_known_errors() {
+        let bad_key = r#"{"status":"ERROR","message":"Invalid API key. (001)"}"#;
+        assert_eq!(parse_response(bad_key).unwrap_err(), "Invalid API key");
+
+        let bad_domain = r#"{"status":"ERROR","message":"Invalid domain."}"#;
+        assert_eq!(parse_response(bad_domain).unwrap_err(), "Invalid domain");
+    }
+
+    #[test]
+    fn any_other_reply_is_an_error_that_shows_the_reply() {
+        let bad_replies = [
+            "",
+            "<html>502 Bad Gateway</html>",
+            r#"{"status":"ERROR"}"#,
+            r#"{"status":"ERROR","message":"Something new"}"#,
+            // must not be mistaken for "there is no record yet"
+            r#"{"status":"ERROR","records":[]}"#,
+            r#"{"status":"SUCCESS"}"#,
+            r#"{"status":"SUCCESS","records":[{"address":"203.0.113.7"}]}"#,
+        ];
+
+        for reply in bad_replies {
+            let error = parse_response(reply).unwrap_err();
+            assert!(error.ends_with(reply), "{:?} gave {:?}", reply, error);
         }
     }
 }
