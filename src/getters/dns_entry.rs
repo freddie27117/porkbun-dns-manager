@@ -1,13 +1,13 @@
 use crate::utilities::deblogger::deblogger_fatal;
+use crate::utilities::porkbun::post;
 use crate::utilities::structs;
-use crate::utilities::utils::{full_error, http_client};
 
 // the ip address in the current DNS record, or None if there is no record yet
 pub async fn dns_entry(config: &structs::JSONdata) -> Option<String> {
     let keys = get_keys(config);
     let target_url = build_url(config);
 
-    let response = send_request(&keys, &target_url).await;
+    let response = post(target_url, keys, "DNS lookup request").await;
     parse_response(&response)
         .unwrap_or_else(|e| deblogger_fatal("Unable to read the current DNS entry.", e))
 }
@@ -28,23 +28,6 @@ fn build_url(config: &structs::JSONdata) -> String {
         config.domain, config.subdomain
     );
     url
-}
-
-async fn send_request(keys: &String, url: &String) -> String {
-    let api_request = http_client();
-    let response = match api_request.post(url).body(keys.clone()).send().await {
-        Ok(answer) => answer.text().await.unwrap_or_else(|e| {
-            deblogger_fatal(
-                "The connection failed while reading the current DNS entry.",
-                full_error(e),
-            )
-        }),
-        Err(e) => deblogger_fatal(
-            "Something went wrong when trying to fetch the current DNS entry.",
-            full_error(e),
-        ),
-    };
-    return response;
 }
 
 // None means a new record gets created, so only trust an empty list if the reply says it worked

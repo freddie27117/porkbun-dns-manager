@@ -1,11 +1,14 @@
 use crate::utilities::deblogger::deblogger_fatal;
-use crate::utilities::structs::{JSONdata, Status, UpdateRequest};
-use crate::utilities::utils::{full_error, http_client};
+use crate::utilities::porkbun::{check_success, post};
+use crate::utilities::structs::{JSONdata, UpdateRequest};
 
 pub async fn update_dns_record(config: &JSONdata, ip: String) {
     let payload = build_request(config, ip);
     let url = build_url(config);
-    send_request(payload, url).await;
+
+    let response = post(url, payload, "DNS update request").await;
+    check_success(&response)
+        .unwrap_or_else(|e| deblogger_fatal("Updating the DNS entry failed.", e));
 }
 
 fn build_request(config: &JSONdata, ip: String) -> String {
@@ -31,43 +34,6 @@ fn build_url(config: &JSONdata) -> String {
         config.domain, config.subdomain
     );
     url
-}
-
-async fn send_request(payload: String, target_url: String) {
-    let request = http_client();
-
-    let response = request
-        .post(target_url)
-        .body(payload)
-        .send()
-        .await
-        .unwrap_or_else(|e| {
-            deblogger_fatal(
-                "An error occurred when sending the DNS update request.",
-                full_error(e),
-            )
-        });
-
-    let response = response.text().await.unwrap_or_else(|e| {
-        deblogger_fatal(
-            "The connection failed while reading the reply to the DNS update request.",
-            full_error(e),
-        )
-    });
-
-    let result: Status = serde_json::from_str(response.as_str()).unwrap_or_else(|e| {
-        deblogger_fatal(
-            format!(
-                "Could not decipher the response from the server. The response was '{}'",
-                response
-            ),
-            e,
-        )
-    });
-
-    if result.status != "SUCCESS" {
-        deblogger_fatal("Updating the DNS entry failed.", format!("{:#?}", result))
-    }
 }
 
 #[cfg(test)]
