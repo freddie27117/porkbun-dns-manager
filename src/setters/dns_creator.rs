@@ -12,8 +12,6 @@ pub async fn create_dns_record(config: &JSONdata, ip: String) {
 }
 
 fn build_request(config: &JSONdata, ip: String) -> String {
-    let request_json: String;
-
     let request = CreateRequest {
         secretapikey: config.secretapikey.clone(),
         apikey: config.apikey.clone(),
@@ -23,7 +21,7 @@ fn build_request(config: &JSONdata, ip: String) -> String {
         ttl: config.ttl.clone(),
     };
 
-    request_json = serde_json::to_string(&request).unwrap_or_else(|e| {
+    let request_json: String = serde_json::to_string(&request).unwrap_or_else(|e| {
         deblogger_fatal(
             "An error occurred when trying to package the DNS creation request.",
             e,
@@ -34,12 +32,11 @@ fn build_request(config: &JSONdata, ip: String) -> String {
 }
 
 fn build_url(config: &JSONdata) -> String {
-    let url: String;
-    url = format!(
+    let url: String = format!(
         "https://api.porkbun.com/api/json/v3/dns/create/{}",
         config.domain
     );
-    return url;
+    url
 }
 
 #[cfg(test)]

@@ -17,9 +17,9 @@ fn get_keys(config: &structs::JSONdata) -> String {
         secretapikey: config.secretapikey.clone(),
         apikey: config.apikey.clone(),
     };
-    let payload = serde_json::to_string(&key_package)
-        .unwrap_or_else(|e| deblogger_fatal("Unable to package the api keys.", e));
-    payload
+
+    serde_json::to_string(&key_package)
+        .unwrap_or_else(|e| deblogger_fatal("Unable to package the api keys.", e))
 }
 
 fn build_url(config: &structs::JSONdata) -> String {

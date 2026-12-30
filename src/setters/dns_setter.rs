@@ -19,13 +19,12 @@ fn build_request(config: &JSONdata, ip: String) -> String {
         ttl: config.ttl.clone(),
     };
 
-    let request_json = serde_json::to_string(&request).unwrap_or_else(|e| {
+    serde_json::to_string(&request).unwrap_or_else(|e| {
         deblogger_fatal(
             "An error occurred when trying to package the DNS update request.",
             e,
         )
-    });
-    request_json
+    })
 }
 
 fn build_url(config: &JSONdata) -> String {

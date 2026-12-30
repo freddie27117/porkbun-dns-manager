@@ -39,10 +39,10 @@ pub fn get_json_data() -> JSONdata {
     let file_path = home_path.join(FILE_LOCATION).join("config.json");
 
     if file_path.exists() {
-        return retrieve_data(file_path);
+        retrieve_data(file_path)
     } else {
         utilities::install();
-        return retrieve_data(file_path);
+        retrieve_data(file_path)
     }
 }
 
@@ -53,7 +53,7 @@ fn retrieve_data(file_path: PathBuf) -> JSONdata {
     let contents: JSONdata = serde_json::from_reader(reader)
         .unwrap_or_else(|e| deblogger_fatal("Unable to serialize the retrieved json data", e));
 
-    return contents;
+    contents
 }
 
 #[cfg(test)]

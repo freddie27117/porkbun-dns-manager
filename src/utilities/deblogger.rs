@@ -26,7 +26,6 @@ fn log(data: String) {
     let home_dir = home_dir().unwrap();
     let file_location = home_dir.join(Path::new(utils::FILE_LOCATION)).join("log");
     let mut file = OpenOptions::new()
-        .write(true)
         .append(true)
         .create(true)
         .open(file_location)
