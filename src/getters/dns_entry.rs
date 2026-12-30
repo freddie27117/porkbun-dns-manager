@@ -1,22 +1,15 @@
-use crate::utilities::deblogger::{deblogger, deblogger_fatal};
+use crate::utilities::deblogger::deblogger_fatal;
 use crate::utilities::structs;
 use crate::utilities::utils::{full_error, get_json_data, http_client};
 
-pub async fn dns_entry() -> String {
+// the ip address in the current DNS record, or None if there is no record yet
+pub async fn dns_entry() -> Option<String> {
     let keys = get_keys();
     let target_url = build_url();
 
     let response = send_request(&keys, &target_url).await;
-    let data = parse_response(&response)
-        .unwrap_or_else(|e| deblogger_fatal("Unable to read the current DNS entry.", e));
-
-    if data.records.is_empty() {
-        deblogger("The records came back empty... A new subdomain will be created.");
-        return String::from("0.0.0.0");
-    }
-
-    let data = data.records.get(0).unwrap();
-    return data.content.clone();
+    parse_response(&response)
+        .unwrap_or_else(|e| deblogger_fatal("Unable to read the current DNS entry.", e))
 }
 
 fn get_keys() -> String {
@@ -57,10 +50,13 @@ async fn send_request(keys: &String, url: &String) -> String {
     return response;
 }
 
-// an empty list of records means a new one gets created, so only accept a reply that says it worked
-fn parse_response(response: &str) -> Result<structs::Response, String> {
+// None means a new record gets created, so only trust an empty list if the reply says it worked
+fn parse_response(response: &str) -> Result<Option<String>, String> {
     match serde_json::from_str::<structs::Response>(response) {
-        Ok(data) if data.status == "SUCCESS" => Ok(data),
+        Ok(data) if data.status == "SUCCESS" => {
+            let first_record = data.records.into_iter().next();
+            Ok(first_record.map(|record| record.content))
+        }
         _ => Err(explain_bad_response(response)),
     }
 }
@@ -89,10 +85,7 @@ mod tests {
         let reply = r#"{"status":"SUCCESS","cloudflare":"enabled","records":[
             {"id":"1","name":"www.example.com","type":"A","content":"203.0.113.7","ttl":"600","prio":"0","notes":""}
         ]}"#;
-        assert_eq!(
-            parse_response(reply).unwrap().records[0].content,
-            "203.0.113.7"
-        );
+        assert_eq!(parse_response(reply), Ok(Some("203.0.113.7".to_string())));
     }
 
     #[test]
@@ -101,16 +94,19 @@ mod tests {
         let reply = r#"{"status":"SUCCESS","surprise":[1,2],"records":[
             {"content":"203.0.113.7","prio":null,"ttl":600,"surprise":{"a":1}}
         ]}"#;
-        assert_eq!(
-            parse_response(reply).unwrap().records[0].content,
-            "203.0.113.7"
-        );
+        assert_eq!(parse_response(reply), Ok(Some("203.0.113.7".to_string())));
     }
 
     #[test]
     fn no_records_is_not_an_error() {
         let reply = r#"{"status":"SUCCESS","records":[]}"#;
-        assert!(parse_response(reply).unwrap().records.is_empty());
+        assert_eq!(parse_response(reply), Ok(None));
+    }
+
+    #[test]
+    fn a_record_of_all_zeros_is_still_a_record() {
+        let reply = r#"{"status":"SUCCESS","records":[{"content":"0.0.0.0"}]}"#;
+        assert_eq!(parse_response(reply), Ok(Some("0.0.0.0".to_string())));
     }
 
     #[test]
