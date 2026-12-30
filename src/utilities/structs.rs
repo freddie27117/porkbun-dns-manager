@@ -51,3 +51,15 @@ pub struct Status {
     pub status: String,
     pub message: Option<String>,
 }
+
+// a made up config for the tests
+#[cfg(test)]
+pub fn example_config() -> JSONdata {
+    JSONdata {
+        domain: "example.com".to_string(),
+        subdomain: "www".to_string(),
+        ttl: "600".to_string(),
+        secretapikey: "secret".to_string(),
+        apikey: "key".to_string(),
+    }
+}

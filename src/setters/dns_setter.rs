@@ -1,21 +1,19 @@
 use crate::utilities::deblogger::deblogger_fatal;
-use crate::utilities::structs::{Status, UpdateRequest};
-use crate::utilities::utils::{full_error, get_json_data, http_client};
+use crate::utilities::structs::{JSONdata, Status, UpdateRequest};
+use crate::utilities::utils::{full_error, http_client};
 
-pub async fn update_dns_record(ip: String) {
-    let payload = build_request(ip);
-    let url = build_url();
+pub async fn update_dns_record(config: &JSONdata, ip: String) {
+    let payload = build_request(config, ip);
+    let url = build_url(config);
     send_request(payload, url).await;
 }
 
-fn build_request(ip: String) -> String {
-    let json_data = get_json_data();
-
+fn build_request(config: &JSONdata, ip: String) -> String {
     let request = UpdateRequest {
-        secretapikey: json_data.secretapikey,
-        apikey: json_data.apikey,
+        secretapikey: config.secretapikey.clone(),
+        apikey: config.apikey.clone(),
         content: ip,
-        ttl: json_data.ttl,
+        ttl: config.ttl.clone(),
     };
 
     let request_json = serde_json::to_string(&request).unwrap_or_else(|e| {
@@ -27,12 +25,10 @@ fn build_request(ip: String) -> String {
     request_json
 }
 
-fn build_url() -> String {
-    let json_data = get_json_data();
-
+fn build_url(config: &JSONdata) -> String {
     let url = format!(
         "https://api.porkbun.com/api/json/v3/dns/editByNameType/{}/A/{}",
-        json_data.domain, json_data.subdomain
+        config.domain, config.subdomain
     );
     url
 }
@@ -71,5 +67,35 @@ async fn send_request(payload: String, target_url: String) {
 
     if result.status != "SUCCESS" {
         deblogger_fatal("Updating the DNS entry failed.", format!("{:#?}", result))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::utilities::structs::example_config;
+
+    #[test]
+    fn updates_the_right_record() {
+        assert_eq!(
+            build_url(&example_config()),
+            "https://api.porkbun.com/api/json/v3/dns/editByNameType/example.com/A/www"
+        );
+    }
+
+    #[test]
+    fn sends_everything_porkbun_needs() {
+        let request = build_request(&example_config(), "203.0.113.7".to_string());
+        let request: serde_json::Value = serde_json::from_str(&request).unwrap();
+
+        assert_eq!(
+            request,
+            serde_json::json!({
+                "secretapikey": "secret",
+                "apikey": "key",
+                "content": "203.0.113.7",
+                "ttl": "600"
+            })
+        );
     }
 }

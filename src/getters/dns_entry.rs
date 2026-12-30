@@ -1,34 +1,31 @@
 use crate::utilities::deblogger::deblogger_fatal;
 use crate::utilities::structs;
-use crate::utilities::utils::{full_error, get_json_data, http_client};
+use crate::utilities::utils::{full_error, http_client};
 
 // the ip address in the current DNS record, or None if there is no record yet
-pub async fn dns_entry() -> Option<String> {
-    let keys = get_keys();
-    let target_url = build_url();
+pub async fn dns_entry(config: &structs::JSONdata) -> Option<String> {
+    let keys = get_keys(config);
+    let target_url = build_url(config);
 
     let response = send_request(&keys, &target_url).await;
     parse_response(&response)
         .unwrap_or_else(|e| deblogger_fatal("Unable to read the current DNS entry.", e))
 }
 
-fn get_keys() -> String {
-    let json_data = get_json_data();
+fn get_keys(config: &structs::JSONdata) -> String {
     let key_package = structs::KeyPackage {
-        secretapikey: json_data.secretapikey,
-        apikey: json_data.apikey,
+        secretapikey: config.secretapikey.clone(),
+        apikey: config.apikey.clone(),
     };
     let payload = serde_json::to_string(&key_package)
         .unwrap_or_else(|e| deblogger_fatal("Unable to package the api keys.", e));
     payload
 }
 
-fn build_url() -> String {
-    let json_data = get_json_data();
-
+fn build_url(config: &structs::JSONdata) -> String {
     let url = format!(
         "https://api.porkbun.com/api/json/v3/dns/retrieveByNameType/{}/A/{}",
-        json_data.domain, json_data.subdomain
+        config.domain, config.subdomain
     );
     url
 }
@@ -79,6 +76,24 @@ fn explain_bad_response(response: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::utilities::structs::example_config;
+
+    #[test]
+    fn looks_up_the_right_record() {
+        assert_eq!(
+            build_url(&example_config()),
+            "https://api.porkbun.com/api/json/v3/dns/retrieveByNameType/example.com/A/www"
+        );
+    }
+
+    #[test]
+    fn sends_both_keys() {
+        let keys: serde_json::Value = serde_json::from_str(&get_keys(&example_config())).unwrap();
+        assert_eq!(
+            keys,
+            serde_json::json!({"secretapikey": "secret", "apikey": "key"})
+        );
+    }
 
     #[test]
     fn reads_a_full_reply() {
