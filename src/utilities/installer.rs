@@ -1,7 +1,6 @@
 use crate::utilities::deblogger::{deblogger, deblogger_fatal};
 use crate::utilities::structs::JSONdata;
-use crate::utilities::utils::FILE_LOCATION;
-use home::home_dir;
+use crate::utilities::utils::config_dir;
 use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::Path;
@@ -12,15 +11,11 @@ pub fn install() {
 }
 
 fn make_directory() {
-    let home_dir = home_dir().expect("Unable to fetch your home directory");
-    let directory = home_dir.join(Path::new(FILE_LOCATION));
-
-    fs::create_dir_all(directory).expect("Could not create working directory");
+    fs::create_dir_all(config_dir()).expect("Could not create working directory");
 }
 
 fn make_default_json() {
-    let home_dir: std::path::PathBuf = home_dir().expect("Unable to fetch your home directory");
-    let file_location = home_dir.join(Path::new(FILE_LOCATION)).join("config.json");
+    let file_location = config_dir().join("config.json");
 
     let data = get_install_info();
 

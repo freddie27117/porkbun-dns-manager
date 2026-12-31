@@ -7,8 +7,6 @@ use std::io::BufReader;
 use std::path::PathBuf;
 use std::time::Duration;
 
-pub const FILE_LOCATION: &str = ".config/porkbun-manager";
-
 // how long a web request can take in total, including reading the reply, before giving up
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -34,16 +32,21 @@ pub fn full_error(error: impl std::error::Error) -> String {
     message
 }
 
-pub fn get_json_data() -> JSONdata {
-    let home_path = home_dir().expect("Unable to fetch your home directory");
-    let file_path = home_path.join(FILE_LOCATION).join("config.json");
+// the folder in the user's home folder that holds config.json and the log
+pub fn config_dir() -> PathBuf {
+    home_dir()
+        .expect("Unable to fetch your home directory")
+        .join(".config/porkbun-manager")
+}
 
-    if file_path.exists() {
-        retrieve_data(file_path)
-    } else {
+pub fn get_json_data() -> JSONdata {
+    let file_path = config_dir().join("config.json");
+
+    if !file_path.exists() {
         utilities::install();
-        retrieve_data(file_path)
     }
+
+    retrieve_data(file_path)
 }
 
 fn retrieve_data(file_path: PathBuf) -> JSONdata {

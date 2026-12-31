@@ -2,6 +2,9 @@ use crate::utilities::deblogger::deblogger_fatal;
 use crate::utilities::structs::Status;
 use crate::utilities::utils::{full_error, http_client};
 
+// every request to porkbun starts with this address
+pub const API_URL: &str = "https://api.porkbun.com/api/json/v3";
+
 // send a request to porkbun and return the text of its reply
 // request_name is only used in the log, e.g. "DNS update request"
 pub async fn post(url: String, payload: String, request_name: &str) -> String {

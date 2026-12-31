@@ -1,5 +1,5 @@
 use crate::utilities::deblogger::deblogger_fatal;
-use crate::utilities::porkbun::post;
+use crate::utilities::porkbun::{post, API_URL};
 use crate::utilities::structs;
 
 // the ip address in the current DNS record, or None if there is no record yet
@@ -24,8 +24,8 @@ fn get_keys(config: &structs::JSONdata) -> String {
 
 fn build_url(config: &structs::JSONdata) -> String {
     let url = format!(
-        "https://api.porkbun.com/api/json/v3/dns/retrieveByNameType/{}/A/{}",
-        config.domain, config.subdomain
+        "{}/dns/retrieveByNameType/{}/A/{}",
+        API_URL, config.domain, config.subdomain
     );
     url
 }

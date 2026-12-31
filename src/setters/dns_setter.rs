@@ -1,5 +1,5 @@
 use crate::utilities::deblogger::deblogger_fatal;
-use crate::utilities::porkbun::{check_success, post};
+use crate::utilities::porkbun::{check_success, post, API_URL};
 use crate::utilities::structs::{JSONdata, UpdateRequest};
 
 pub async fn update_dns_record(config: &JSONdata, ip: String) {
@@ -29,8 +29,8 @@ fn build_request(config: &JSONdata, ip: String) -> String {
 
 fn build_url(config: &JSONdata) -> String {
     let url = format!(
-        "https://api.porkbun.com/api/json/v3/dns/editByNameType/{}/A/{}",
-        config.domain, config.subdomain
+        "{}/dns/editByNameType/{}/A/{}",
+        API_URL, config.domain, config.subdomain
     );
     url
 }

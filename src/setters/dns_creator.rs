@@ -1,5 +1,5 @@
 use crate::utilities::deblogger::deblogger_fatal;
-use crate::utilities::porkbun::{check_success, post};
+use crate::utilities::porkbun::{check_success, post, API_URL};
 use crate::utilities::structs::{CreateRequest, JSONdata};
 
 pub async fn create_dns_record(config: &JSONdata, ip: String) {
@@ -32,10 +32,7 @@ fn build_request(config: &JSONdata, ip: String) -> String {
 }
 
 fn build_url(config: &JSONdata) -> String {
-    let url: String = format!(
-        "https://api.porkbun.com/api/json/v3/dns/create/{}",
-        config.domain
-    );
+    let url: String = format!("{}/dns/create/{}", API_URL, config.domain);
     url
 }
 
