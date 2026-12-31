@@ -28,11 +28,10 @@ fn build_request(config: &JSONdata, ip: String) -> String {
 }
 
 fn build_url(config: &JSONdata) -> String {
-    let url = format!(
+    format!(
         "{}/dns/editByNameType/{}/A/{}",
         API_URL, config.domain, config.subdomain
-    );
-    url
+    )
 }
 
 #[cfg(test)]

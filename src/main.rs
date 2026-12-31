@@ -1,18 +1,20 @@
 mod getters;
-pub mod utilities;
+mod setters;
+mod utilities;
+
 use getters::{get_dns_entry, get_public_ip};
+use setters::{create_dns_record, update_dns_record};
+use std::env::args;
 use utilities::deblogger::deblogger;
 use utilities::install;
 use utilities::utils::get_json_data;
-mod setters;
-use setters::{create_dns_record, set_dns_record};
-use std::env::args;
 
 #[tokio::main]
 async fn main() {
-    let args: Vec<_> = args().collect();
+    // the first item is the name of the program itself, so skip it
+    let argument = args().nth(1);
 
-    if args.len() == 1 {
+    if argument.is_none() {
         // runs the installer first if there is no config yet
         let config = get_json_data();
         let current_ip = get_public_ip().await;
@@ -20,15 +22,15 @@ async fn main() {
 
         match dns_entry {
             Some(dns_ip) if dns_ip == current_ip => {
-                deblogger("Your current IP already matches the cached record.")
+                deblogger("Your current IP already matches the DNS record.")
             }
             Some(dns_ip) => {
                 deblogger(format!(
-                    "Current IP address ({}) does not match the cached DNS address ({}).",
+                    "Current IP address ({}) does not match the DNS record ({}).",
                     current_ip, dns_ip
                 ));
                 deblogger("Updating...");
-                set_dns_record(&config, current_ip).await;
+                update_dns_record(&config, current_ip).await;
                 deblogger("Done!")
             }
             None => {
@@ -40,7 +42,7 @@ async fn main() {
                 deblogger("Done!")
             }
         }
-    } else if args.len() > 1 && args[1] == "--install" {
+    } else if argument.as_deref() == Some("--install") {
         install();
     } else {
         println!("Invalid argument entered.")

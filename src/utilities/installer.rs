@@ -7,14 +7,15 @@ use std::path::Path;
 
 pub fn install() {
     make_directory();
-    make_default_json();
+    save_config();
 }
 
 fn make_directory() {
     fs::create_dir_all(config_dir()).expect("Could not create working directory");
 }
 
-fn make_default_json() {
+// ask the setup questions and save the answers to config.json
+fn save_config() {
     let file_location = config_dir().join("config.json");
 
     let data = get_install_info();

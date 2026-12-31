@@ -1,41 +1,31 @@
 use crate::utilities::deblogger::{deblogger, deblogger_fatal};
 use crate::utilities::utils::{full_error, http_client};
 use std::net::Ipv4Addr;
-use std::time;
+use std::time::Duration;
 use tokio::time::sleep;
 
 // get current public ip from ipify
-pub async fn current_ip() -> String {
-    let mut error: String = String::new();
-    let mut i = 1;
-    while i <= 4 {
-        let request = fetch_ip().await;
-
-        match request {
-            Ok(ip) => {
-                return ip.to_string();
-            }
-            Err(e) => {
-                if i == 4 {
-                    error = e;
-                    break;
-                } else {
-                    deblogger(format!(
-                        "Unable to get IP address from ipify... Trying again in 10 seconds. [{}/3]",
-                        i
-                    ));
-                    sleep(time::Duration::from_secs(10)).await
-                }
-            }
+pub async fn get_public_ip() -> String {
+    for i in 1..=3 {
+        if let Ok(ip) = fetch_ip().await {
+            return ip.to_string();
         }
 
-        i += 1;
+        deblogger(format!(
+            "Unable to get IP address from ipify... Trying again in 10 seconds. [{}/3]",
+            i
+        ));
+        sleep(Duration::from_secs(10)).await;
     }
 
-    deblogger_fatal(
-        "Attempts to get IP address from ipify repeatedly failed.",
-        error,
-    );
+    // the fourth and last attempt, so give up if this one fails too
+    match fetch_ip().await {
+        Ok(ip) => ip.to_string(),
+        Err(e) => deblogger_fatal(
+            "Attempts to get IP address from ipify repeatedly failed.",
+            e,
+        ),
+    }
 }
 
 async fn fetch_ip() -> Result<Ipv4Addr, String> {

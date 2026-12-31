@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-// for receiving
-#[derive(Deserialize, Serialize, Debug)]
+// the user's settings, as saved in config.json
+#[derive(Deserialize, Serialize)]
 pub struct JSONdata {
     pub domain: String,
     pub subdomain: String,
@@ -9,24 +9,34 @@ pub struct JSONdata {
     pub secretapikey: String,
     pub apikey: String,
 }
-#[derive(Serialize)]
-pub struct KeyPackage {
-    pub secretapikey: String,
-    pub apikey: String,
-}
+
+// for receiving
 // porkbun sends more than this, but serde skips any field that is not listed here
 // only list what the program uses, since a listed field that is missing is an error
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize)]
 pub struct Record {
     pub content: String,
 }
-#[derive(Deserialize, Debug)]
+
+#[derive(Deserialize)]
 pub struct Response {
     pub status: String,
     pub records: Vec<Record>,
 }
 
+#[derive(Deserialize)]
+pub struct Status {
+    pub status: String,
+    pub message: Option<String>,
+}
+
 // for sending
+#[derive(Serialize)]
+pub struct KeyPackage {
+    pub secretapikey: String,
+    pub apikey: String,
+}
+
 #[derive(Serialize)]
 pub struct UpdateRequest {
     pub secretapikey: String,
@@ -44,12 +54,6 @@ pub struct CreateRequest {
     pub type_: String,
     pub content: String,
     pub ttl: String,
-}
-
-#[derive(Deserialize, Debug)]
-pub struct Status {
-    pub status: String,
-    pub message: Option<String>,
 }
 
 // a made up config for the tests

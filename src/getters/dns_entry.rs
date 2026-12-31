@@ -3,7 +3,7 @@ use crate::utilities::porkbun::{post, API_URL};
 use crate::utilities::structs;
 
 // the ip address in the current DNS record, or None if there is no record yet
-pub async fn dns_entry(config: &structs::JSONdata) -> Option<String> {
+pub async fn get_dns_entry(config: &structs::JSONdata) -> Option<String> {
     let keys = get_keys(config);
     let target_url = build_url(config);
 
@@ -23,11 +23,10 @@ fn get_keys(config: &structs::JSONdata) -> String {
 }
 
 fn build_url(config: &structs::JSONdata) -> String {
-    let url = format!(
+    format!(
         "{}/dns/retrieveByNameType/{}/A/{}",
         API_URL, config.domain, config.subdomain
-    );
-    url
+    )
 }
 
 // None means a new record gets created, so only trust an empty list if the reply says it worked
