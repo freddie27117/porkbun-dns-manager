@@ -1,10 +1,12 @@
 use crate::utilities::deblogger::{deblogger, deblogger_fatal};
+use crate::utilities::porkbun::IP_URL;
+use crate::utilities::structs::PublicIp;
 use crate::utilities::utils::{full_error, http_client};
 use std::net::Ipv4Addr;
 use std::time::Duration;
 use tokio::time::sleep;
 
-// get current public ip from ipify
+// get current public ip from porkbun
 pub async fn get_public_ip() -> String {
     for i in 1..=3 {
         if let Ok(ip) = fetch_ip().await {
@@ -12,7 +14,7 @@ pub async fn get_public_ip() -> String {
         }
 
         deblogger(format!(
-            "Unable to get IP address from ipify... Trying again in 10 seconds. [{}/3]",
+            "Unable to get IP address from Porkbun... Trying again in 10 seconds. [{}/3]",
             i
         ));
         sleep(Duration::from_secs(10)).await;
@@ -22,39 +24,49 @@ pub async fn get_public_ip() -> String {
     match fetch_ip().await {
         Ok(ip) => ip.to_string(),
         Err(e) => deblogger_fatal(
-            "Attempts to get IP address from ipify repeatedly failed.",
+            "Attempts to get IP address from Porkbun repeatedly failed.",
             e,
         ),
     }
 }
 
 async fn fetch_ip() -> Result<Ipv4Addr, String> {
-    let response = http_client()
-        .get("https://api.ipify.org")
-        .send()
-        .await
-        .map_err(full_error)?;
+    let response = http_client().get(IP_URL).send().await.map_err(full_error)?;
 
     // a 4xx or 5xx reply still counts as a successful request, so check for it here
     let response = response.error_for_status().map_err(full_error)?;
     let body = response.text().await.map_err(full_error)?;
 
-    parse_ip(&body)
+    parse_reply(&body)
 }
 
-// make sure the reply really is a public IPv4 address before it gets anywhere near the DNS record
-fn parse_ip(body: &str) -> Result<Ipv4Addr, String> {
-    let ip: Ipv4Addr = body.trim().parse().map_err(|_| {
-        // the reply could be a whole web page, so only keep the start of it for the log
-        let preview: String = body.chars().take(100).collect();
-        format!("Expected an IPv4 address but got {:?}", preview)
-    })?;
+fn parse_reply(body: &str) -> Result<Ipv4Addr, String> {
+    match serde_json::from_str::<PublicIp>(body) {
+        Ok(reply) if reply.status == "SUCCESS" => parse_ip(&reply.your_ip),
+        _ => Err(format!(
+            "The server's response was not as expected: {:?}",
+            preview(body)
+        )),
+    }
+}
+
+// make sure it really is a public IPv4 address before it gets anywhere near the DNS record
+fn parse_ip(address: &str) -> Result<Ipv4Addr, String> {
+    let ip: Ipv4Addr = address
+        .trim()
+        .parse()
+        .map_err(|_| format!("Expected an IPv4 address but got {:?}", preview(address)))?;
 
     if is_public(ip) {
         Ok(ip)
     } else {
         Err(format!("Expected a public IP address but got {}", ip))
     }
+}
+
+// a bad reply could be a whole web page, so only keep the start of it for the log
+fn preview(text: &str) -> String {
+    text.chars().take(100).collect()
 }
 
 // some ranges are set aside for special uses, so they can never be a real public address
@@ -79,6 +91,37 @@ fn is_public(ip: Ipv4Addr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_a_full_reply() {
+        let reply = r#"{"status":"SUCCESS","yourIp":"8.8.4.4","xForwardedFor":"8.8.4.4","requestId":"abc"}"#;
+        assert_eq!(parse_reply(reply), Ok(Ipv4Addr::new(8, 8, 4, 4)));
+    }
+
+    #[test]
+    fn rejects_any_other_reply() {
+        let bad_replies = [
+            "",
+            "8.8.4.4",
+            "<html>502 Bad Gateway</html>",
+            r#"{"status":"SUCCESS"}"#,
+            r#"{"status":"SUCCESS","yourIp":null}"#,
+            r#"{"yourIp":"8.8.4.4"}"#,
+            r#"{"status":"ERROR","yourIp":"8.8.4.4"}"#,
+            // the reply is fine but the address in it is not
+            r#"{"status":"SUCCESS","yourIp":""}"#,
+            r#"{"status":"SUCCESS","yourIp":"2001:db8::1"}"#,
+            r#"{"status":"SUCCESS","yourIp":"192.168.1.1"}"#,
+        ];
+
+        for reply in bad_replies {
+            assert!(
+                parse_reply(reply).is_err(),
+                "should have rejected {:?}",
+                reply
+            );
+        }
+    }
 
     #[test]
     fn accepts_an_ipv4_address() {
@@ -142,23 +185,21 @@ mod tests {
 
     #[test]
     fn rejects_anything_that_is_not_ipv4() {
-        let bad_replies = [
-            "",
-            "<html>502 Bad Gateway</html>",
-            "999.8.4.4",
-            "8.8.4",
-            "8.8.4.4 extra",
-            "2001:db8::1",
-        ];
+        let not_ipv4 = ["", "999.8.4.4", "8.8.4", "8.8.4.4 extra", "2001:db8::1"];
 
-        for reply in bad_replies {
-            assert!(parse_ip(reply).is_err(), "should have rejected {:?}", reply);
+        for address in not_ipv4 {
+            assert!(
+                parse_ip(address).is_err(),
+                "should have rejected {:?}",
+                address
+            );
         }
     }
 
     #[test]
     fn shortens_long_replies_in_the_error() {
-        let error = parse_ip(&"x".repeat(5000)).unwrap_err();
-        assert!(error.len() < 200);
+        let long = "x".repeat(5000);
+        assert!(parse_reply(&long).unwrap_err().len() < 200);
+        assert!(parse_ip(&long).unwrap_err().len() < 200);
     }
 }

@@ -30,6 +30,13 @@ pub struct Status {
     pub message: Option<String>,
 }
 
+#[derive(Deserialize)]
+pub struct PublicIp {
+    pub status: String,
+    #[serde(rename = "yourIp")]
+    pub your_ip: String,
+}
+
 // for sending
 #[derive(Serialize)]
 pub struct KeyPackage {

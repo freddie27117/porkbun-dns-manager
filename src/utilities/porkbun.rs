@@ -2,8 +2,12 @@ use crate::utilities::deblogger::deblogger_fatal;
 use crate::utilities::structs::Status;
 use crate::utilities::utils::{full_error, http_client};
 
-// every request to porkbun starts with this address
+// every request about the DNS records starts with this address
 pub const API_URL: &str = "https://api.porkbun.com/api/json/v3";
+
+// replies with the public ip address of whoever asks, no keys needed
+// it has to be api-ipv4, since plain "api" could reply with an IPv6 address
+pub const IP_URL: &str = "https://api-ipv4.porkbun.com/api/json/v3/ip";
 
 // send a request to porkbun and return the text of its reply
 // request_name is only used in the log, e.g. "DNS update request"
