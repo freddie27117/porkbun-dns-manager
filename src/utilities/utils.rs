@@ -10,10 +10,18 @@ use std::time::Duration;
 // how long a web request can take in total, including reading the reply, before giving up
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
-// reqwest has no time limit by default, so every request should use this client
+// every request should use this client, since reqwest's defaults are not safe enough here:
+// it has no time limit, allows unencrypted http, and follows redirects, which can send the
+// API keys on to whatever address the reply names
 pub fn http_client() -> reqwest::Client {
+    let refuse_redirects = reqwest::redirect::Policy::custom(|attempt| {
+        attempt.error("the server tried to redirect to another address, which is not allowed")
+    });
+
     reqwest::Client::builder()
         .timeout(REQUEST_TIMEOUT)
+        .https_only(true)
+        .redirect(refuse_redirects)
         .build()
         .unwrap_or_else(|e| deblogger_fatal("Unable to set up the web client.", full_error(e)))
 }
@@ -80,6 +88,14 @@ mod tests {
                 .as_ref()
                 .map(|e| e.as_ref() as &(dyn Error + 'static))
         }
+    }
+
+    // nothing is sent, the client refuses the address before connecting
+    #[tokio::test]
+    async fn refuses_unencrypted_requests() {
+        let request = http_client().get("http://127.0.0.1:1").send().await;
+        let error = full_error(request.unwrap_err());
+        assert!(error.contains("scheme is not allowed"), "{}", error);
     }
 
     #[test]
